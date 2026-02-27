@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business experience PE1</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #000;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: 'Cinzel', serif;
+        }
+
+        #video-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s ease;
+        }
+
+        #video-screen.fade-out {
+            opacity: 0;
+            pointer-events: none;
+
+        }
+
+        #intro-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 52;
+        }
+
+        /* Skip knop */
+        .skip-btn {
+            position: absolute;
+            bottom: 6%;
+            right: 5%;
+            background: transparent;
+            border: 1px solid #444;
+            color: #555;
+            font-family: 'Cinzel', serif;
+            font-size: clamp(0.5rem, 0.8vw, 0.7rem);
+            letter-spacing: 0.25em;
+            padding: 0.5em 1.5em;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: border-color 0.2s, color 0.2s;
+            z-index: 60;
+        }
+        .skip-btn:hover { border-color: #888; color: #aaa; }
+
+        /* Groene matrix regen boven de video */
+        canvas#matrix-rain {
+            position: absolute;
+            inset: 0;
+            z-index: 51;
+            pointer-events: none;
+        }
+
+        /* ═══════════════════════════════
+           KEUZE SCHERM
+        ═══════════════════════════════ */
+        #choice-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s ease 0.2s;
+        }
+
+        #choice-screen.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .bg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            z-index: 0;
+        }
+
+        .vignette {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.6) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .title {
+            position: absolute;
+            top: 5%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .title h1 {
+            font-size: clamp(1rem, 3vw, 2.4rem);
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: #e8e0c8;
+            text-shadow: 0 0 30px rgba(0,0,0,0.9), 0 2px 4px rgba(0,0,0,0.9);
+        }
+
+        .title p {
+            font-size: clamp(0.5rem, 1vw, 0.8rem);
+            letter-spacing: 0.3em;
+            color: #888;
+            margin-top: 0.4rem;
+            text-transform: uppercase;
+        }
+
+        .pill-btn {
+            position: absolute;
+            z-index: 20;
+            transform: translate(-50%, -50%) scale(0.8);
+            width: clamp(80px, 10vw, 140px);
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.3em;
+            font-family: 'Cinzel', serif;
+            font-size: clamp(0.45rem, 0.85vw, 0.75rem);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            transition: transform 0.25s ease, opacity 0.5s ease;
+            opacity: 0;
+        }
+
+        #choice-screen.visible .pill-btn {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1) 0.6s,
+            opacity 0.5s ease 0.4s,
+            box-shadow 0.25s ease;
+        }
+
+        .pill-btn:hover {
+            transform: translate(-50%, -50%) scale(1.15) !important;
+        }
+
+        .pill-red {
+            left: 28%;
+            top: 45%;
+            background: radial-gradient(circle at 35% 35%, #ff6060, #8b0000);
+            color: #ffdada;
+            animation: none;
+        }
+
+        #choice-screen.visible .pill-red {
+            animation: pulseRed 2.5s infinite ease-in-out 1.2s;
+        }
+
+        .pill-blue {
+            left: 76%;
+            top: 52%;
+            background: radial-gradient(circle at 35% 35%, #60aaff, #00008b);
+            color: #d0e8ff;
+        }
+
+        #choice-screen.visible .pill-blue {
+            animation: pulseBlue 2.5s infinite ease-in-out 1.2s;
+        }
+
+        .pill-red:hover, .pill-blue:hover {
+            animation: none !important;
+        }
+
+        .pill-red:hover  { box-shadow: 0 0 50px rgba(255,0,0,0.95), 0 0 100px rgba(255,0,0,0.4); }
+        .pill-blue:hover { box-shadow: 0 0 50px rgba(0,150,255,0.95), 0 0 100px rgba(0,150,255,0.4); }
+
+        @keyframes pulseRed {
+            0%,100% { box-shadow: 0 0 20px rgba(200,0,0,0.5), 0 0 50px rgba(200,0,0,0.2), inset 0 1px 1px rgba(255,150,150,0.4); }
+            50%      { box-shadow: 0 0 38px rgba(255,0,0,0.85), 0 0 80px rgba(255,0,0,0.35), inset 0 1px 1px rgba(255,150,150,0.4); }
+        }
+        @keyframes pulseBlue {
+            0%,100% { box-shadow: 0 0 20px rgba(0,100,255,0.5), 0 0 50px rgba(0,100,255,0.2), inset 0 1px 1px rgba(150,200,255,0.4); }
+            50%      { box-shadow: 0 0 38px rgba(0,150,255,0.85), 0 0 80px rgba(0,150,255,0.35), inset 0 1px 1px rgba(150,200,255,0.4); }
+        }
+
+        .pill-btn svg { width: 32%; height: 32%; flex-shrink: 0; }
+
+        .hint {
+            position: absolute;
+            bottom: 4%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            color: #444;
+            font-size: clamp(0.5rem, 0.75vw, 0.65rem);
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.5s ease 1.5s;
+        }
+
+        #choice-screen.visible .hint { opacity: 1; }
+
+        /* ── Countdown timer ── */
+        #countdown {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        #countdown svg {
+            width: clamp(80px, 12vw, 160px);
+            height: clamp(80px, 12vw, 160px);
+            transform: rotate(-90deg);
+        }
+
+        #countdown .ring-bg {
+            fill: none;
+            stroke: rgba(255,255,255,0.07);
+            stroke-width: 4;
+        }
+
+        #countdown .ring-fill {
+            fill: none;
+            stroke: #cc2222;
+            stroke-width: 4;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear, stroke 0.5s ease;
+        }
+
+        #countdown .ring-fill.urgent {
+            stroke: #ff0000;
+            filter: drop-shadow(0 0 6px #ff0000);
+        }
+
+        #countdown-number {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Cinzel', serif;
+            font-size: clamp(1.4rem, 3vw, 2.8rem);
+            font-weight: 700;
+            color: #e8e0c8;
+            text-shadow: 0 0 20px rgba(200, 0, 0, 0.6);
+            letter-spacing: 0.05em;
+            transition: transform 0.1s ease;
+        }
+
+        #countdown-number.tick {
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+
+        /* ── Game over overlay ── */
+        #gameover-screen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            background: rgba(0,0,0,0.96);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1.5rem;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        #gameover-screen.show {
+            display: flex;
+            animation: fadeIn 0.8s ease;
+        }
+
+        #gameover-screen h2 {
+            font-size: clamp(1.5rem, 5vw, 3.5rem);
+            letter-spacing: 0.15em;
+            color: #ff2222;
+            text-shadow: 0 0 40px #ff0000, 0 0 80px rgba(255,0,0,0.3);
+        }
+
+        #gameover-screen p {
+            color: #666;
+            font-size: clamp(0.65rem, 1.1vw, 0.9rem);
+            letter-spacing: 0.2em;
+            max-width: 420px;
+            line-height: 1.9;
+            text-transform: uppercase;
+        }
+
+        .gameover-back {
+            background: transparent;
+            border: 1px solid #333;
+            color: #555;
+            font-family: 'Cinzel', serif;
+            font-size: clamp(0.55rem, 0.85vw, 0.7rem);
+            letter-spacing: 0.3em;
+            padding: 0.7em 2em;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: border-color 0.2s, color 0.2s;
+        }
+        .gameover-back:hover { border-color: #aaa; color: #ccc; }
+
+        /* ═══════════════════════════════
+           MODAL — fixed layout so text is always visible
+        ═══════════════════════════════ */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(0,0,0,0.92);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+            text-align: center;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+        .modal.show { display: flex; animation: fadeIn 0.6s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .modal h2 {
+            font-size: clamp(1.3rem, 4vw, 3rem);
+            letter-spacing: 0.15em;
+            flex-shrink: 0;
+        }
+        .modal p {
+            color: #888;
+            font-size: clamp(0.7rem, 1.2vw, 0.95rem);
+            letter-spacing: 0.15em;
+            max-width: 480px;
+            line-height: 1.8;
+            flex-shrink: 0;
+        }
+        .modal-red  h2 { color: #ff4444; text-shadow: 0 0 30px #ff0000; }
+        .modal-blue h2 { color: #4499ff; text-shadow: 0 0 30px #0066ff; }
+
+        /* ── Video constrained so it never pushes title/text off screen ── */
+        #myVideo1,
+        #myVideo2 {
+            width: 100%;
+            max-width: 720px;
+            /* Never taller than 55% of the viewport height — leaves room for heading + text + button */
+            max-height: 55vh;
+            object-fit: contain;
+            flex-shrink: 1;
+            border-radius: 4px;
+        }
+
+        .modal-close {
+            margin-top: 0.25rem;
+            flex-shrink: 0;
+            background: transparent;
+            border: 1px solid #444;
+            color: #666;
+            font-family: 'Cinzel', serif;
+            font-size: clamp(0.55rem, 0.85vw, 0.7rem);
+            letter-spacing: 0.3em;
+            padding: 0.7em 2em;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: border-color 0.2s, color 0.2s;
+        }
+        .modal-close:hover { border-color: #aaa; color: #ccc; }
+
+        /* ── Caption styling ── */
+        video::cue {
+            font-family: 'Cinzel', serif;
+            font-size: 1rem;
+            color: #f0ead8;
+            background: rgba(0, 0, 0, 0.55);
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+            padding: 0.15em 0.5em;
+            border-radius: 3px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══ VIDEO SCHERM ══ -->
+<div id="video-screen">
+    <canvas id="matrix-rain"></canvas>
+    <video id="intro-video" playsinline>
+        <source src="Urgent_Transfer_Board_Meeting_Interruption.mp4" type="video/mp4">
+    </video>
+    <button class="skip-btn" onclick="goToChoice()">Skip video ›</button>
+</div>
+
+<!-- ══ KEUZE SCHERM ══ -->
+<div id="choice-screen">
+    <img class="bg" src="the-matrix-red-pill-header.png">
+    <div class="vignette"></div>
+
+    <div class="title">
+        <h1>Make your choice</h1>
+        <p>Choose carefully - There's no way back</p>
+    </div>
+
+    <button class="pill-btn pill-red" onclick="choose('red')">
+        <svg viewBox="0 0 24 24" fill="none">
+            <ellipse cx="12" cy="12" rx="5" ry="9" fill="#cc2222"/>
+            <ellipse cx="12" cy="12" rx="5" ry="9" fill="url(#gr)"/>
+            <defs>
+                <radialGradient id="gr" cx="35%" cy="25%">
+                    <stop offset="0%" stop-color="#fff" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+        </svg>
+        Listen to your boss: send the money
+    </button>
+
+    <button class="pill-btn pill-blue" onclick="choose('blue')">
+        <svg viewBox="0 0 24 24" fill="none">
+            <ellipse cx="12" cy="12" rx="5" ry="9" fill="#1155cc"/>
+            <ellipse cx="12" cy="12" rx="5" ry="9" fill="url(#gb)"/>
+            <defs>
+                <radialGradient id="gb" cx="35%" cy="25%">
+                    <stop offset="0%" stop-color="#fff" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+        </svg>
+        Do not listen: don't send the money
+    </button>
+
+    <div class="hint">Pick your pill</div>
+
+    <!-- Countdown timer -->
+    <div id="countdown">
+        <svg viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="44"/>
+            <circle class="ring-fill" id="ring-fill" cx="50" cy="50" r="44"/>
+        </svg>
+        <div id="countdown-number">5</div>
+    </div>
+</div>
+
+<!-- Game over screen -->
+<div id="gameover-screen">
+    <h2>Too late.</h2>
+    <p>You hesitated.<br>Your company has gone bankrupt.<br>The money is gone.</p>
+    <button class="gameover-back" onclick="backToChoice()">← Try again</button>
+</div>
+
+<!-- Modals -->
+<div class="modal modal-red" id="modal-red">
+    <h2>You have made a foolish choice</h2>
+    <video id="myVideo1">
+        <source src="vandenbusche.mp4" type="video/mp4">
+        <track kind="subtitles" src="vandenbusche_caption.vtt" srclang="en" label="English" default>
+    </video>
+    <p>If this were real, the company would have suffered big losses...<br>Be wary of AI scams for your own security!</p>
+    <button class="modal-close" onclick="closeModal()">Back</button>
+</div>
+
+<div class="modal modal-blue" id="modal-blue">
+    <h2>Congrats, you chose wisely</h2>
+    <video id="myVideo2">
+        <source src="MOERMAN_FINISHED.mp4" type="video/mp4">
+        <track kind="subtitles" src="avatar_iv_video_poging1-_caption.vtt" srclang="en" label="English" default>
+    </video>
+    <p>You have saved this company by being smart<br>keep being alert for AI scams</p>
+    <button class="modal-close" onclick="closeModal()">Back</button>
+</div>
+
+
+<script>
+    // ── Matrix regen animatie ──
+    const canvas = document.getElementById('matrix-rain');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789ABCDEF';
+    const fontSize = 14;
+    let columns = Math.floor(canvas.width / fontSize);
+    let drops = Array(columns).fill(1);
+
+    function drawRain() {
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0f0';
+        ctx.font = fontSize + 'px monospace';
+        for (let i = 0; i < drops.length; i++) {
+            const text = chars[Math.floor(Math.random() * chars.length)];
+            ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+            if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+            drops[i]++;
+        }
+    }
+
+    let rainInterval = setInterval(drawRain, 50);
+
+    // ── Video afspelen ──
+    const video = document.getElementById('intro-video');
+
+    video.addEventListener('ended', () => {
+        goToChoice();
+    });
+
+    video.muted = false;
+    video.play().catch(() => {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;cursor:pointer;';
+        overlay.innerHTML = '<div style="font-family:Cinzel,serif;color:#555;font-size:clamp(0.7rem,1.2vw,1rem);letter-spacing:0.3em;text-transform:uppercase;border:1px solid #333;padding:1em 2.5em;">Klik om te starten</div>';
+        overlay.onclick = () => {
+            video.play();
+            overlay.remove();
+        };
+        document.getElementById('video-screen').appendChild(overlay);
+    });
+
+    function goToChoice() {
+        clearInterval(rainInterval);
+        video.pause();
+        video.muted = true;
+        const vs = document.getElementById('video-screen');
+        const cs = document.getElementById('choice-screen');
+        vs.classList.add('fade-out');
+        cs.classList.add('visible');
+        setTimeout(() => { vs.style.display = 'none'; }, 1000);
+        // Start the countdown once the choice screen fades in
+        setTimeout(() => startCountdown(), 400);
+    }
+
+    // ── Countdown timer ──
+    const COUNTDOWN_SECONDS = 5;
+    const circumference = 2 * Math.PI * 44; // r=44
+    const ringFill = document.getElementById('ring-fill');
+    const countdownNumber = document.getElementById('countdown-number');
+    ringFill.style.strokeDasharray = circumference;
+    ringFill.style.strokeDashoffset = 0;
+
+    let countdownInterval = null;
+    let timeLeft = COUNTDOWN_SECONDS;
+    let countdownActive = false;
+
+    function startCountdown() {
+        timeLeft = COUNTDOWN_SECONDS;
+        countdownActive = true;
+        countdownNumber.textContent = timeLeft;
+        ringFill.style.transition = 'none';
+        ringFill.style.strokeDashoffset = 0;
+        ringFill.classList.remove('urgent');
+
+        // Kick off the first tick after a tiny delay so the transition resets properly
+        setTimeout(() => {
+            ringFill.style.transition = 'stroke-dashoffset 1s linear, stroke 0.5s ease';
+            ringFill.style.strokeDashoffset = circumference * (1 - (timeLeft - 1) / COUNTDOWN_SECONDS);
+        }, 50);
+
+        countdownInterval = setInterval(() => {
+            timeLeft--;
+            countdownNumber.textContent = timeLeft;
+
+            // Tick animation
+            countdownNumber.classList.add('tick');
+            setTimeout(() => countdownNumber.classList.remove('tick'), 150);
+
+            if (timeLeft <= 2) ringFill.classList.add('urgent');
+
+            if (timeLeft <= 0) {
+                clearInterval(countdownInterval);
+                countdownActive = false;
+                showGameOver();
+                return;
+            }
+
+            ringFill.style.strokeDashoffset = circumference * (1 - (timeLeft - 1) / COUNTDOWN_SECONDS);
+        }, 1000);
+    }
+
+    function stopCountdown() {
+        clearInterval(countdownInterval);
+        countdownActive = false;
+    }
+
+    function showGameOver() {
+        document.getElementById('gameover-screen').classList.add('show');
+    }
+
+    function backToChoice() {
+        document.getElementById('gameover-screen').classList.remove('show');
+        // Reset timer display but do NOT restart — clock stays dead
+        countdownNumber.textContent = '—';
+        ringFill.style.transition = 'none';
+        ringFill.style.strokeDashoffset = circumference;
+        ringFill.classList.remove('urgent');
+    }
+
+    // ── Pil keuze ──
+    function choose(color) {
+        stopCountdown();
+        const modal = document.getElementById('modal-' + color);
+        modal.classList.add('show');
+        // Play the video inside the chosen modal
+        const vid = modal.querySelector('video');
+        if (vid) {
+            vid.currentTime = 0;
+            vid.play();
+        }
+    }
+
+    function closeModal() {
+        document.querySelectorAll('.modal').forEach(m => {
+            m.classList.remove('show');
+            const vid = m.querySelector('video');
+            if (vid) { vid.pause(); vid.currentTime = 0; }
+        });
+    }
+
+    document.querySelectorAll('.modal').forEach(m => {
+        m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+    });
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
